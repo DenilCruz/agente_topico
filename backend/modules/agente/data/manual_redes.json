@@ -1,0 +1,530 @@
+{
+  "version": "1.1",
+  "descripcion": "Manual técnico de soporte y diagnóstico de redes para Mi Red (RAG).",
+  "secciones": [
+    {
+      "id": "SEC-01",
+      "titulo": "Sección 1 · Fallo en asignación DHCP",
+      "categoria": "FALLO_DHCP",
+      "palabras_clave": ["dhcp", "ip", "169.254", "apipa", "concesion", "pool", "lease", "ip helper", "relay"],
+      "sintomas": [
+        "El equipo no obtiene dirección IP automática o recibe una dirección APIPA (169.254.x.x).",
+        "Mensajes repetidos de fallo de negociación o renovación DHCP."
+      ],
+      "causas": [
+        "Servicio DHCP detenido o pool de direcciones agotado en el servidor/router.",
+        "Falta de comando ip helper-address en la interfaz SVI o subinterfaz cuando el servidor DHCP está en otra VLAN.",
+        "Puerto del switch en VLAN incorrecta o bloqueado por DHCP Snooping sin puerto trusted."
+      ],
+      "pasos": [
+        "Verificar si el cliente tiene IP válida o APIPA y probar renovación manual.",
+        "Comprobar que el servidor o router DHCP tenga el pool activo y direcciones disponibles.",
+        "Si el DHCP está en otra subred, confirmar la presencia de ip helper-address en el gateway."
+      ],
+      "comandos": [
+        "ipconfig /all",
+        "ipconfig /release && ipconfig /renew",
+        "show ip dhcp pool",
+        "show ip dhcp binding"
+      ],
+      "interpretacion_salida": [
+        "ipconfig /all muestra 169.254.x.x sin puerta de enlace: no hubo respuesta DHCPDISCOVER/DHCPOFFER.",
+        "show ip dhcp pool con Leased igual a Total: pool agotado; ampliar rango o reducir lease.",
+        "show ip dhcp conflict: existen IPs duplicadas bloqueadas en el pool."
+      ],
+      "comandos_correccion": [
+        "interface <SVI_o_subinterfaz> -> ip helper-address <IP_servidor_DHCP>",
+        "ip dhcp excluded-address <inicio> <fin>",
+        "ip dhcp snooping trust (en el puerto uplink del switch hacia el servidor DHCP)"
+      ],
+      "resolucion": "Restaurar el servicio o ampliar el pool DHCP y verificar que el cliente reciba IP, máscara, gateway y DNS."
+    },
+    {
+      "id": "SEC-02",
+      "titulo": "Sección 2 · Latencia alta y pérdida de paquetes",
+      "categoria": "LATENCIA_ALTA",
+      "palabras_clave": ["latencia", "ping", "ms", "perdida", "paquetes", "lento", "rtt", "traceroute", "tracert", "crc", "duplex"],
+      "sintomas": [
+        "Tiempos de respuesta elevados (RTT > 100 ms en LAN o enlaces locales) y pérdida intermitente de paquetes.",
+        "Videollamadas entrecortadas o aplicaciones lentas pese a tener buena señal."
+      ],
+      "causas": [
+        "Saturación de ancho de banda en un enlace troncal o salida WAN.",
+        "Errores físicos de interfaz (CRC, colisiones, duplex mismatch) o cableado defectuoso.",
+        "Enrutamiento subóptimo o salto intermedio congestionado."
+      ],
+      "pasos": [
+        "Medir latencia y pérdida hacia el gateway local y luego hacia el destino final.",
+        "Ejecutar traceroute para identificar el salto exacto donde se dispara la latencia.",
+        "Revisar contadores de errores y utilización en las interfaces de red implicadas."
+      ],
+      "comandos": [
+        "ping -n 20 <IP_gateway>",
+        "tracert <IP_destino>",
+        "show interfaces <interfaz>",
+        "show processes cpu sorted"
+      ],
+      "interpretacion_salida": [
+        "ping con tiempos > 50 ms en LAN o % perdidos > 0%: degradación en el segmento local o enlace.",
+        "show interfaces con CRC, input errors o late collisions crecientes: cable dañado o duplex mismatch.",
+        "tracert muestra salto brusco de ms en un router concreto: cuello de botella a partir de ese salto."
+      ],
+      "comandos_correccion": [
+        "interface <interfaz> -> duplex full -> speed 1000 (o speed auto / duplex auto en ambos extremos)",
+        "clear counters <interfaz> (para validar tras cambiar cable o puerto si dejan de subir los errores)"
+      ],
+      "resolucion": "Corregir el enlace con errores físicos, balancear o liberar tráfico en el salto congestionado."
+    },
+    {
+      "id": "SEC-03",
+      "titulo": "Sección 3 · Congestión en red Wi-Fi",
+      "categoria": "CONGESTION_WIFI",
+      "palabras_clave": ["wifi", "congestion", "canal", "saturacion", "clientes", "interferencia", "retransmisiones", "banda"],
+      "sintomas": [
+        "Rendimiento reducido con alta utilización del canal inalámbrico (> 70%).",
+        "Múltiples clientes conectados al mismo punto de acceso y retransmisiones frecuentes."
+      ],
+      "causas": [
+        "Sobrecarga de clientes concurrentes en un único AP o radio de 2.4 GHz.",
+        "Solapamiento de canales entre puntos de acceso cercanos (canales distintos de 1, 6 y 11 en 2.4 GHz).",
+        "Tráfico pesado de redes vecinas o interferencia en la misma banda."
+      ],
+      "pasos": [
+        "Verificar cuántos clientes están asociados al AP y el porcentaje de utilización del canal.",
+        "Comprobar el plan de canales y evitar solapamientos en 2.4 GHz (usar solo 1, 6, 11).",
+        "Migrar clientes compatibles a la banda de 5 GHz y redistribuir la carga entre APs."
+      ],
+      "comandos": [
+        "netsh wlan show interfaces",
+        "show dot11 associations",
+        "show ap channel"
+      ],
+      "interpretacion_salida": [
+        "netsh wlan show interfaces muestra radio 802.11n/2.4 GHz con velocidad baja pese a buena señal: canal saturado.",
+        "Utilización de canal > 70% o más de 25-30 clientes en un solo radio: congestión por densidad."
+      ],
+      "comandos_correccion": [
+        "En controlador/AP: fijar canales no solapados (1, 6, 11 en 2.4 GHz) y ancho de 20 MHz en zonas densas.",
+        "Habilitar Band Steering hacia 5 GHz y reducir potencia mínima para balancear clientes entre APs."
+      ],
+      "resolucion": "Separar canales no solapados, habilitar band steering hacia 5 GHz o añadir cobertura adicional."
+    },
+    {
+      "id": "SEC-04",
+      "titulo": "Sección 4 · Señal inalámbrica débil",
+      "categoria": "SENAL_DEBIL",
+      "palabras_clave": ["senal", "rssi", "dbm", "cobertura", "alejado", "desconecta", "antena", "ap"],
+      "sintomas": [
+        "Intensidad de señal baja (RSSI inferior a -75 dBm o -80 dBm).",
+        "Desconexiones repetidas al alejarse del punto de acceso o detrás de muros."
+      ],
+      "causas": [
+        "Distancia excesiva entre el cliente y el punto de acceso.",
+        "Obstáculos físicos (paredes de concreto, metal) o potencia de transmisión demasiado baja en el AP.",
+        "Cliente adherido a un AP lejano por falta de roaming adecuado."
+      ],
+      "pasos": [
+        "Medir el nivel de señal (RSSI en dBm) en la ubicación del usuario.",
+        "Confirmar a qué AP (BSSID) está conectado el dispositivo y si existe otro más cercano.",
+        "Ajustar la ubicación o potencia del AP, o reconectar el cliente para forzar roaming."
+      ],
+      "comandos": [
+        "netsh wlan show interfaces",
+        "netsh wlan show networks mode=bssid"
+      ],
+      "interpretacion_salida": [
+        "Señal por debajo de 40% o RSSI < -78 dBm: cobertura insuficiente para enlaces estables.",
+        "BSSID conectado distinto al del AP más cercano: cliente 'pegado' (sticky client)."
+      ],
+      "comandos_correccion": [
+        "netsh wlan disconnect && netsh wlan connect name=\"<SSID>\" (forzar reasociación al AP cercano)",
+        "En el AP: ajustar potencia Tx o reubicar el AP en línea de vista despejada."
+      ],
+      "resolucion": "Mejorar la cobertura (reubicar AP o añadir repetidor/AP cableado) hasta mantener RSSI >= -67 dBm."
+    },
+    {
+      "id": "SEC-05",
+      "titulo": "Sección 5 · Riesgo de seguridad y anomalías DNS",
+      "categoria": "RIESGO_SEGURIDAD_DNS",
+      "palabras_clave": ["dns", "riesgo", "seguridad", "dominio", "resolucion", "nslookup", "amenaza", "spoofing"],
+      "sintomas": [
+        "Consultas DNS repetidas hacia dominios sospechosos o puntuación de riesgo elevada.",
+        "Fallo en la resolución de nombres o redirecciones inesperadas."
+      ],
+      "causas": [
+        "Equipo comprometido realizando consultas a dominios de comando y control (C2) o tunneling DNS.",
+        "Servidor DNS no autorizado configurado manualmente o mediante DHCP spoofing.",
+        "Resolución bloqueada por filtro DNS de seguridad ante tráfico anómalo."
+      ],
+      "pasos": [
+        "Verificar qué servidores DNS tiene configurados el equipo afectado.",
+        "Probar resolución directa de dominios legítimos con nslookup o dig.",
+        "Aislar el host sospechoso si genera consultas maliciosas repetidas y revisar registros del filtro DNS."
+      ],
+      "comandos": [
+        "ipconfig /all",
+        "nslookup <dominio>",
+        "ipconfig /displaydns"
+      ],
+      "interpretacion_salida": [
+        "nslookup devuelve NXDOMAIN o Timed out contra el DNS interno, pero responde con otro DNS: fallo o bloqueo del resolutor.",
+        "ipconfig /all muestra un servidor DNS desconocido: posible configuración manual alterada o DHCP rogue."
+      ],
+      "comandos_correccion": [
+        "ipconfig /flushdns (limpiar caché DNS local)",
+        "ip dhcp pool <POOL> -> dns-server <IP_DNS_autorizado>",
+        "En switch de acceso: ip dhcp snooping (para bloquear servidores DHCP/DNS falsos)"
+      ],
+      "resolucion": "Corregir el servidor DNS confiable, limpiar caché y aislar o desinfectar el equipo con actividad anómala."
+    },
+    {
+      "id": "SEC-06",
+      "titulo": "Sección 6 · Verificación de funcionamiento normal",
+      "categoria": "FUNCIONAMIENTO_NORMAL",
+      "palabras_clave": ["normal", "estable", "saludable", "rutinaria", "ok", "sin perdida", "monitoreo"],
+      "sintomas": [
+        "Revisión rutinaria con latencia baja, buena señal, DHCP y DNS operando con normalidad.",
+        "Sin pérdida significativa de paquetes ni alertas de seguridad."
+      ],
+      "causas": [
+        "La red opera dentro de los umbrales esperados; no se requiere acción correctiva inmediata."
+      ],
+      "pasos": [
+        "Confirmar conectividad básica (ping al gateway y resolución DNS) si el usuario percibe algún síntoma puntual.",
+        "Registrar la línea base saludable para futuras comparaciones."
+      ],
+      "comandos": [
+        "ping -n 5 <IP_gateway>",
+        "nslookup www.ejemplo.com"
+      ],
+      "interpretacion_salida": [
+        "0% paquetes perdidos y RTT < 10 ms en LAN: conectividad estable sin degradación.",
+        "nslookup resuelve IP esperada en < 50 ms: servicio DNS saludable."
+      ],
+      "comandos_correccion": [
+        "No se requieren cambios de configuración; mantener monitoreo preventivo."
+      ],
+      "resolucion": "Mantener monitoreo preventivo; no se detectan fallos activos."
+    },
+    {
+      "id": "SEC-07",
+      "titulo": "Sección 7 · Fallos de vecindad y enrutamiento OSPF",
+      "categoria": "FALLO_OSPF",
+      "palabras_clave": ["ospf", "vecindad", "exstart", "init", "two-way", "area", "lsa", "lsdb", "mtu", "dr", "bdr"],
+      "sintomas": [
+        "Vecindad OSPF caída o atascada en INIT, TWO-WAY o EXSTART.",
+        "Rutas OSPF ausentes en la tabla de enrutamiento."
+      ],
+      "causas": [
+        "Temporizadores Hello/Dead distintos, máscara de subred diferente o área OSPF no coincidente.",
+        "Discrepancia de MTU en interfaces (atasca en EXSTART/EXCHANGE).",
+        "Interfaz marcada como passive-interface, Router ID duplicado o fallo de autenticación MD5."
+      ],
+      "pasos": [
+        "Revisar el estado de las adyacencias con show ip ospf neighbor.",
+        "Comparar área, tipo de red, timers y MTU en ambos extremos con show ip ospf interface.",
+        "Verificar las sentencias network, passive-interface y la ruta por defecto en la configuración OSPF."
+      ],
+      "comandos": [
+        "show ip ospf neighbor",
+        "show ip ospf interface brief",
+        "show ip ospf interface <interfaz>",
+        "show ip route ospf"
+      ],
+      "interpretacion_salida": [
+        "Estado FULL: vecindad saludable.",
+        "Estado EXSTART o EXCHANGE permanente: diferencia de MTU en la interfaz de uno de los routers.",
+        "Estado INIT: un extremo recibe hellos pero el otro los bloquea o no coinciden timers/máscara.",
+        "Sin vecinos listados: passive-interface activa, área distinta o interfaz en estado down."
+      ],
+      "comandos_correccion": [
+        "interface <interfaz> -> ip mtu 1500 (igualar MTU en ambos extremos)",
+        "router ospf <PID> -> no passive-interface <interfaz>",
+        "interface <interfaz> -> ip ospf hello-interval 10 -> ip ospf dead-interval 40",
+        "router ospf <PID> -> default-information originate"
+      ],
+      "resolucion": "Igualar área, máscara, timers y MTU en ambos extremos hasta alcanzar estado FULL."
+    },
+    {
+      "id": "SEC-08",
+      "titulo": "Sección 8 · Fallos de adyacencia y métricas EIGRP",
+      "categoria": "FALLO_EIGRP",
+      "palabras_clave": ["eigrp", "as", "k-values", "sia", "stuck in active", "feasible", "split horizon", "autosumarizacion"],
+      "sintomas": [
+        "No levanta la adyacencia EIGRP o cae por retry limit exceeded.",
+        "Rutas en estado SIA (Stuck in Active) o subredes discontiguas por autosumarización."
+      ],
+      "causas": [
+        "Número de Sistema Autónomo (AS) o K-values distintos entre routers vecinos.",
+        "Sentencia passive-interface activa o fallo de autenticación en el enlace.",
+        "no auto-summary omitido en redes discontiguas o split-horizon bloqueando actualizaciones hub-and-spoke."
+      ],
+      "pasos": [
+        "Comprobar vecinos activos con show ip eigrp neighbors.",
+        "Verificar AS, K-values y estado de passive-interface con show ip protocols.",
+        "Revisar la tabla topológica para validar Successor y Feasible Successor."
+      ],
+      "comandos": [
+        "show ip eigrp neighbors",
+        "show ip eigrp topology",
+        "show ip protocols",
+        "show ip route eigrp"
+      ],
+      "interpretacion_salida": [
+        "show ip eigrp neighbors vacío: AS distinto, K-values incompatibles o passive-interface.",
+        "show ip eigrp topology muestra rutas con código 'A' (Active) prolongado: ruta en SIA por falta de respuesta a Query.",
+        "show ip protocols indica 'Automatic network summarization is in effect': riesgo de rutas discontiguas."
+      ],
+      "comandos_correccion": [
+        "router eigrp <AS> -> no auto-summary",
+        "router eigrp <AS> -> no passive-interface <interfaz>",
+        "router eigrp <AS> -> metric weights 0 1 0 1 0 0 (restaurar K-values por defecto)",
+        "interface <interfaz> -> no ip split-horizon eigrp <AS> (en topologías hub-and-spoke)"
+      ],
+      "resolucion": "Alinear AS y K-values, deshabilitar auto-summary si aplica y verificar convergencia de rutas EIGRP."
+    },
+    {
+      "id": "SEC-09",
+      "titulo": "Sección 9 · VLANs, enlaces Trunk 802.1Q y DTP/VTP",
+      "categoria": "FALLO_VLAN_TRUNK",
+      "palabras_clave": ["vlan", "trunk", "802.1q", "dot1q", "nativa", "native", "dtp", "vtp", "svi", "etherchannel"],
+      "sintomas": [
+        "Equipos de una VLAN no alcanzan su gateway o quedan aislados entre switches.",
+        "Alertas de native vlan mismatch o enlaces que no negocian modo trunk."
+      ],
+      "causas": [
+        "VLAN no creada en el switch o excluida de la lista switchport trunk allowed vlan.",
+        "VLAN nativa distinta entre los dos extremos del enlace troncal.",
+        "Puertos en modo dynamic auto en ambos extremos o falta de subinterfaz dot1q en el router."
+      ],
+      "pasos": [
+        "Confirmar que la VLAN exista y esté asignada a los puertos correctos con show vlan brief.",
+        "Revisar enlaces troncales, encapsulación, VLAN nativa y VLANs permitidas con show interfaces trunk.",
+        "Verificar las subinterfaces 802.1Q o SVIs del gateway."
+      ],
+      "comandos": [
+        "show vlan brief",
+        "show interfaces trunk",
+        "show interfaces <interfaz> switchport",
+        "show etherchannel summary"
+      ],
+      "interpretacion_salida": [
+        "show interfaces trunk no lista el enlace: ambos extremos en dynamic auto o modo access.",
+        "Columna 'Native vlan' distinta entre switches vecinos: native vlan mismatch.",
+        "La VLAN no aparece bajo 'Vlans allowed and active in management domain': falta crearla o añadirla al trunk."
+      ],
+      "comandos_correccion": [
+        "vlan <ID> -> name <NOMBRE>",
+        "interface <interfaz> -> switchport mode trunk -> switchport trunk native vlan <ID_nativa>",
+        "interface <interfaz> -> switchport trunk allowed vlan add <ID_vlan>",
+        "interface <interfaz_acceso> -> switchport mode access -> switchport access vlan <ID_vlan>"
+      ],
+      "resolucion": "Crear la VLAN faltante, igualar la VLAN nativa y permitir la VLAN en todos los trunks de la ruta."
+    },
+    {
+      "id": "SEC-10",
+      "titulo": "Sección 10 · Spanning Tree (STP / RSTP) y bucles de capa 2",
+      "categoria": "FALLO_STP_RSTP",
+      "palabras_clave": ["stp", "rstp", "spanning-tree", "bpdu", "root bridge", "blk", "err-disabled", "portfast", "loop"],
+      "sintomas": [
+        "Puerto bloqueado (BLK), en err-disabled o con transiciones lentas.",
+        "Tormenta de broadcast, flapping de tabla MAC o Root Bridge inesperado."
+      ],
+      "causas": [
+        "Switch no deseado con menor Bridge ID asumió como Root Bridge.",
+        "BPDU Guard deshabilitó un puerto de acceso al conectar un switch.",
+        "Falta de PortFast en puertos finales o bucle físico sin STP habilitado."
+      ],
+      "pasos": [
+        "Identificar el Root Bridge actual y el estado de los puertos con show spanning-tree.",
+        "Revisar puertos en estado err-disabled por BPDU Guard.",
+        "Configurar prioridad explícita (spanning-tree vlan X root primary) en el switch core."
+      ],
+      "comandos": [
+        "show spanning-tree",
+        "show spanning-tree summary",
+        "show interfaces status err-disabled"
+      ],
+      "interpretacion_salida": [
+        "show spanning-tree sin 'This bridge is the root' en el core: otro switch ganó la elección de Root Bridge.",
+        "Rol Altn / Estado BLK en enlace esperado como activo: enlace redundante bloqueado o costo subóptimo.",
+        "show interfaces status muestra err-disabled: BPDU Guard disparado en un puerto de acceso."
+      ],
+      "comandos_correccion": [
+        "spanning-tree vlan <ID> root primary (en el switch core)",
+        "interface <puerto_acceso> -> spanning-tree portfast -> spanning-tree bpduguard enable",
+        "interface <puerto_err_disabled> -> shutdown -> no shutdown (tras retirar el switch/bucle no autorizado)"
+      ],
+      "resolucion": "Fijar el Root Bridge en el núcleo, habilitar PortFast/BPDU Guard en acceso y recuperar puertos err-disabled."
+    },
+    {
+      "id": "SEC-11",
+      "titulo": "Sección 11 · Redundancia de gateway HSRP",
+      "categoria": "FALLO_HSRP",
+      "palabras_clave": ["hsrp", "standby", "vip", "virtual", "preempt", "active", "split-brain", "track"],
+      "sintomas": [
+        "Ambos routers en estado Active (split-brain) o el router principal no retoma su rol.",
+        "La IP virtual (VIP) no responde o el failover no conmuta al caer el enlace WAN."
+      ],
+      "causas": [
+        "Falta de standby preempt en el router con mayor prioridad.",
+        "Fallo en el objeto track o decremento de prioridad insuficiente.",
+        "Versión HSRP distinta (v1 vs v2), timers desalineados o ACL bloqueando multicast 224.0.0.2/102."
+      ],
+      "pasos": [
+        "Comprobar roles Active/Standby, VIP, prioridad y preempt con show standby brief.",
+        "Verificar versión HSRP, autenticación y estado del tracking con show standby.",
+        "Confirmar que los clientes usen la VIP como puerta de enlace."
+      ],
+      "comandos": [
+        "show standby brief",
+        "show standby",
+        "show track"
+      ],
+      "interpretacion_salida": [
+        "show standby brief muestra 'Standby: unknown' en ambos routers: split-brain (hello multicast bloqueado o versión distinta).",
+        "Router principal en Standby con prioridad mayor al Active: falta el comando standby <grupo> preempt.",
+        "show track muestra 'Down' pero el router sigue Active: el decremento es menor que la diferencia de prioridad."
+      ],
+      "comandos_correccion": [
+        "interface <interfaz> -> standby version 2",
+        "interface <interfaz> -> standby <grupo> priority 110 -> standby <grupo> preempt",
+        "interface <interfaz> -> standby <grupo> track <num_objeto> decrement 20"
+      ],
+      "resolucion": "Alinear versión/timers, habilitar preempt y ajustar tracking para garantizar conmutación limpia."
+    },
+    {
+      "id": "SEC-12",
+      "titulo": "Sección 12 · Listas de acceso (ACL) y traducción NAT/PAT",
+      "categoria": "FALLO_ACL_NAT",
+      "palabras_clave": ["acl", "nat", "pat", "overload", "inside", "outside", "deny", "permit", "wildcard", "traduccion"],
+      "sintomas": [
+        "Tráfico bloqueado de forma total o parcial tras aplicar una ACL.",
+        "Clientes internos sin salida a internet por fallo de traducción NAT/PAT."
+      ],
+      "causas": [
+        "Denegación implícita (deny any) al final de una ACL sin permit para el tráfico legítimo.",
+        "Interfaces ip nat inside e ip nat outside omitidas o invertidas.",
+        "Falta de overload en NAT dinámico o máscara wildcard incorrecta en la ACL de NAT."
+      ],
+      "pasos": [
+        "Revisar contadores de coincidencias en las ACLs con show access-lists.",
+        "Verificar direcciones traducidas y estadísticas con show ip nat translations y show ip nat statistics.",
+        "Confirmar qué interfaces tienen inside/outside y el sentido (in/out) de la ACL."
+      ],
+      "comandos": [
+        "show access-lists",
+        "show ip nat translations",
+        "show ip nat statistics",
+        "show ip interface <interfaz>"
+      ],
+      "interpretacion_salida": [
+        "show access-lists con matches crecientes en una línea deny (o 0 matches en permit): la regla está bloqueando o mal ubicada.",
+        "show ip nat translations vacío mientras hay tráfico saliente: falta ip nat inside/outside o la ACL de NAT no coincide."
+      ],
+      "comandos_correccion": [
+        "interface <interna> -> ip nat inside  |  interface <wan> -> ip nat outside",
+        "ip nat inside source list <ACL> interface <wan> overload",
+        "ip access-list extended <NOMBRE> -> permit ip any any (si falta al final tras reglas específicas)"
+      ],
+      "resolucion": "Corregir el orden/sentido de la ACL, asignar correctamente inside/outside y habilitar overload si se usa PAT."
+    },
+    {
+      "id": "SEC-13",
+      "titulo": "Sección 13 · Diagnóstico base de conectividad (Capa 1–3)",
+      "categoria": "GENERAL",
+      "palabras_clave": ["conectividad", "cable", "capa", "gateway", "arp", "interfaz", "down", "ruta", "diagnostico"],
+      "sintomas": [
+        "Consultas generales sobre cómo iniciar el diagnóstico de un enlace o falla de red."
+      ],
+      "causas": [
+        "Problemas físicos de cableado/puerto, direccionamiento IP incorrecto o falta de ruta hacia el destino."
+      ],
+      "pasos": [
+        "Capa 1: revisar estado físico del enlace (up/up) y LEDs.",
+        "Capa 2: comprobar tabla ARP/MAC y asignación de VLAN.",
+        "Capa 3: validar IP, máscara, ping al gateway y tabla de enrutamiento."
+      ],
+      "comandos": [
+        "show ip interface brief",
+        "show arp",
+        "show ip route",
+        "ping <IP_gateway>"
+      ],
+      "interpretacion_salida": [
+        "administratively down / down: puerto apagado con shutdown.",
+        "up / down: fallo físico de capa 1/2 (cable desconectado o encapsulación distinta).",
+        "up / up sin respuesta al ping del gateway: revisar IP/máscara o VLAN."
+      ],
+      "comandos_correccion": [
+        "interface <interfaz> -> no shutdown",
+        "interface <interfaz> -> ip address <IP> <MASCARA>"
+      ],
+      "resolucion": "Aislar en qué capa (1, 2 o 3) se detiene el flujo antes de intervenir protocolos superiores."
+    },
+    {
+      "id": "SEC-14",
+      "titulo": "Sección 14 · Seguridad de puertos (Port-Security) y control de acceso",
+      "categoria": "GENERAL",
+      "palabras_clave": ["port-security", "mac", "err-disabled", "violation", "shutdown", "restrict", "protect", "sticky"],
+      "sintomas": [
+        "Puerto de acceso apagado automáticamente al conectar otro equipo o hub.",
+        "Tráfico descartado por límite de direcciones MAC alcanzado."
+      ],
+      "causas": [
+        "Se superó el máximo de direcciones MAC permitidas en el puerto.",
+        "Modo de violación shutdown activó estado err-disabled."
+      ],
+      "pasos": [
+        "Verificar el estado del puerto y las violaciones con show port-security interface.",
+        "Confirmar si el puerto cayó en err-disabled por psecure-violation."
+      ],
+      "comandos": [
+        "show port-security",
+        "show port-security interface <interfaz>",
+        "show interfaces status err-disabled"
+      ],
+      "interpretacion_salida": [
+        "Port Status: Secure-shutdown y Security Violation Count > 0: puerto bloqueado por cambio de MAC.",
+        "Maximum MAC Addresses: 1 frente a Total MAC Addresses: 1 con otra MAC nueva: equipo no autorizado."
+      ],
+      "comandos_correccion": [
+        "interface <interfaz> -> shutdown -> no shutdown",
+        "interface <interfaz> -> switchport port-security maximum 2 (si hay teléfono IP + PC)"
+      ],
+      "resolucion": "Validar el equipo conectado y recuperar el puerto con shutdown / no shutdown."
+    },
+    {
+      "id": "SEC-15",
+      "titulo": "Sección 15 · Enrutamiento BGP e IPv6 básico",
+      "categoria": "GENERAL",
+      "palabras_clave": ["bgp", "asn", "established", "idle", "active", "ipv6", "ndp", "slaac", "unicast-routing"],
+      "sintomas": [
+        "Sesión BGP atascada en Idle o Active sin llegar a Established.",
+        "Hosts IPv6 sin autoconfiguración SLAAC o sin enrutamiento IPv6."
+      ],
+      "causas": [
+        "AS remoto incorrecto, falta de update-source loopback o ebgp-multihop en BGP.",
+        "Falta el comando global ipv6 unicast-routing en el router."
+      ],
+      "pasos": [
+        "Revisar el estado de los vecinos BGP con show ip bgp summary.",
+        "Verificar ipv6 unicast-routing y direcciones en interfaces con show ipv6 interface brief."
+      ],
+      "comandos": [
+        "show ip bgp summary",
+        "show ipv6 interface brief",
+        "show ipv6 route"
+      ],
+      "interpretacion_salida": [
+        "En show ip bgp summary, si State/PfxRcd muestra un número entero: sesión Established y recibiendo prefijos; si dice Active/Idle: no hay conexión TCP puerto 179.",
+        "En IPv6, ausencia de direcciones Link-Local FE80:: o globales indica interfaz apagada o sin ipv6 enable."
+      ],
+      "comandos_correccion": [
+        "router bgp <AS_local> -> neighbor <IP> remote-as <AS_remoto> -> neighbor <IP> update-source Loopback0",
+        "ipv6 unicast-routing"
+      ],
+      "resolucion": "Confirmar conectividad TCP 179 entre peers BGP y habilitar ipv6 unicast-routing donde corresponda."
+    }
+  ]
+}

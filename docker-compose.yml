@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: mi_red_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DOCKER_DB_NAME:-mi_red}
+      POSTGRES_USER: ${DOCKER_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DOCKER_DB_PASSWORD:-mi_red_local_123}
+    ports:
+      - "${DOCKER_DB_PORT:-5435}:5432"
+    volumes:
+      - mi_red_pgdata:/var/lib/postgresql/data
+      - ./infrastructure/database/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DOCKER_DB_USER:-postgres} -d ${DOCKER_DB_NAME:-mi_red}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mi_red_pgdata:
+    name: mi_red_pgdata

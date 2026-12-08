@@ -1,0 +1,45 @@
+.logs-pagina { max-width: 1600px; margin: auto; padding: 30px 28px 48px; color: var(--text-primary); display: grid; gap: 20px; font-size: 13px; }
+.logs-cabecera, .logs-acciones, .logs-paginacion, .logs-detalle header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.logs-cabecera { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.logs-pagina h1 { font-size: clamp(22px, 3vw, 28px); letter-spacing: -.03em; color: var(--text-primary); margin: 6px 0; }
+.logs-pagina h2 { font-size: 18px; color: var(--text-primary); }
+.logs-pagina h3 { font-size: 14px; }
+.logs-subtitulo { color: var(--primary); text-transform: uppercase; font-size: 11px; letter-spacing: .12em; }
+.logs-cabecera p, .logs-acciones span { color: var(--text-secondary); }
+.logs-pagina button { background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text-primary); transition: border-color .2s, background-color .2s; }
+.logs-pagina button:hover:not(:disabled) { border-color: var(--primary); background: #1c1c24; }
+.logs-pagina button:disabled { opacity: .5; cursor: not-allowed; }
+.logs-pagina button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.logs-pagina .logs-primario { background: #b7dcc4; border-color: #b7dcc4; color: #052e16; font-weight: 600; }
+.logs-pagina .logs-primario:hover:not(:disabled) { background: var(--primary); color: #041d10; }
+.logs-filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; background: var(--bg-secondary); border: 1px solid var(--border); padding: 16px; border-radius: 2px; }
+.logs-filtros label { display: grid; gap: 7px; font-size: 11px; color: var(--text-secondary); }
+.logs-filtros input, .logs-filtros select { font-size: 13px; min-height: 36px; background: var(--bg-primary); }
+.logs-busqueda { flex: 1; min-width: 200px; }
+.logs-resumen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.logs-resumen > div { display: grid; gap: 12px; padding: 18px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 2px; }
+.logs-resumen span { color: var(--text-secondary); }
+.logs-resumen strong { font-size: 24px; color: var(--primary); font-variant-numeric: tabular-nums; }
+.logs-tabla { overflow-x: auto; border: 1px solid var(--border); border-radius: 2px; background: var(--bg-secondary); }
+.logs-tabla table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+.logs-tabla caption { text-align: left; padding: 16px; color: var(--text-secondary); }
+.logs-tabla th { background: #18181f; font-size: 11px; color: var(--text-secondary); }
+.logs-tabla th, .logs-tabla td { padding: 13px 15px; border-bottom: 1px solid var(--border); }
+.logs-tabla tbody tr { animation: logs-aparecer .3s ease both; transition: background-color .15s; }
+.logs-tabla tbody tr:hover { background: #1b1b22; }
+.logs-tabla .logs-seleccionado { background: rgba(16, 185, 129, 0.12); box-shadow: inset 3px 0 var(--primary); }
+.logs-ruta { max-width: 350px; overflow: hidden; text-overflow: ellipsis; }
+.logs-insignia { display: inline-block; padding: 4px 7px; border-radius: 2px; border: 1px solid var(--border); font-size: 11px; }
+.logs-info { color: #34d399; background: rgba(16, 185, 129, 0.14); }
+.logs-warning { color: #fcd34d; background: #422006; }
+.logs-error, .logs-critical { color: #fecaca; background: #450a0a; }
+div.logs-error { padding: 16px; border-radius: 2px; display: flex; gap: 15px; align-items: center; }
+.logs-paginacion { color: var(--text-secondary); }
+.logs-paginacion > div { display: flex; gap: 10px; }
+.logs-detalle { padding: 20px; display: grid; gap: 16px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 2px; }
+.logs-detalle pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-primary); border: 1px solid var(--border); padding: 16px; border-radius: 2px; }
+.logs-vacio { padding: 40px; text-align: center; color: var(--text-secondary); }
+@keyframes logs-aparecer { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 800px) { .logs-resumen { grid-template-columns: repeat(2, 1fr); } .logs-pagina { padding: 24px 16px; } }
+@media (max-width: 450px) { .logs-resumen { grid-template-columns: 1fr; } .logs-filtros label { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .logs-pagina * { animation: none !important; transition: none !important; } }
